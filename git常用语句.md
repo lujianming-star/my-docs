@@ -170,9 +170,12 @@ git config --global credential.helper reset
 
 
 
+### 终端设置代理
 
-
-```
+```bash
+# 检查是否开启了代理
+env | grep proxy
+# HTTP/HTTPS 代理
 export http_proxy="http://127.0.0.1:7890"
 export https_proxy="http://127.0.0.1:7890"
 # 设置 Git 代理（假设端口是 7890）
@@ -181,10 +184,9 @@ git config --global https.proxy http://127.0.0.1:7890
 
 git config --global --unset http.proxy
 git config --global --unset https.proxy
-
 ```
 
-第四步：设置永久“开关”别名（一劳永逸）
+设置永久“开关”别名（一劳永逸）
 
 在 Linux 上频繁手动输入 `export` 很麻烦。建议修改你的 `~/.bashrc` 文件，设置一键开关：
 
@@ -219,7 +221,7 @@ git config --global --unset https.proxy
 
 ------
 
-### 第五步：验证代理是否生效
+验证代理是否生效
 
 输入以下命令，看返回的 IP 是否显示为你的代理服务器地址：
 
