@@ -3,10 +3,10 @@
 ## 1、提交文件
 
 ```shell
-$ git add pack_name
-$ git add .		# 添加所有文件
-$ git commit -m "备注"
-$ git push origin main
+git add pack_name
+git add .		# 添加所有文件
+git commit -m "备注"
+git push origin main
 # 强制提交
 git push -f origin main
 ```
@@ -14,36 +14,64 @@ git push -f origin main
 ## 2、克隆，拉取更新
 
 ```shell
-$ git clone https://github.com/zehuilu/CBBA-Python.git	# 地址
-$ git pull origin master 
+git clone https://github.com/zehuilu/CBBA-Python.git	# 地址
+git pull origin master 
 
 # 克隆指定分支
 git clone -b <分支名> <仓库地址>
 ```
 
+### git pull 时保存本地新增文件
+
+1. **储藏所有变更（包括新增文件）：**
+
+   ```bash
+   git stash -u
+   ```
+
+   *注：`-u` (或 `--include-untracked`) 极其重要，不加它的话，新增的文件不会被储藏。*
+
+2. **拉取代码：**
+
+   ```bash
+   git pull
+   ```
+
+3. **恢复你的文件：**
+
+   ```bash
+   git stash pop
+   ```
+
+
+
 ## 3、初始化仓库
 
 ```shell
-$ git init
+git init
 ```
 
-## 4、查看提交历史
+
+
+## 4、查看提交历史 git log 
 
 ```shell
-$ git log 
+git log 
 //以简洁的方式查看
-$ git log --oneline
-$ git log --author yourname		# 通过作者搜索
-$ git log --grep keywords		# 通过提交关键字搜索
+git log --oneline
+git log --author yourname		# 通过作者搜索
+git log --grep keywords		# 通过提交关键字搜索
 //按q键 退出当前窗口
 ```
 
-## 5、回退版本
+
+
+## 5、回退版本 git reset
 
 ```shell
-$ git reset HEAD^            # 回退所有内容到上一个版本  
-$ git reset HEAD^ hello.php  # 回退 hello.php 文件的版本到上一个版本  
-$ git  reset  052e           # 回退到指定版本
+git reset HEAD^            # 回退所有内容到上一个版本  
+git reset HEAD^ hello.php  # 回退 hello.php 文件的版本到上一个版本  
+git  reset  052e           # 回退到指定版本
 ```
 
 **HEAD 说明：**
@@ -60,36 +88,102 @@ $ git  reset  052e           # 回退到指定版本
 - HEAD^2 上上一个版本
 - HEAD^3 上上上一个版本
 
-## 6、切换分支
+
+
+## 6、切换分支 git checkout
 
 ```shell
 # 查看所有分支
-$ git branch
+git branch
 # 将本地主分支名定为main
-$ git branch -M main
+git branch -M main
 
 # 以下命令允许你从当前分支切换到指定的分支 <branch-name>:
-$ git checkout <branch-name>
+git checkout <branch-name>
 
 # 切换到主分支
-$ git checkout main 
+git checkout main 
 
 # 创建新分支并切换
 # 例如创建一个名为 feature-branch 的新分支并切换到它
-$ git checkout -b feature-branch
-$ git merge	branchname 	# 将分支合并到主分支
+git checkout -b feature-branch
+
+
 ```
+
+合并到主分支
+
+```bash
+# 切换到主分支
+git checkout -b main
+# 将 branch分支的内容合并到主分支
+git merge	branchname
+# 推送到远程
+git push origin main
+```
+
+
+
+### 切换分支时保存修改
+
+方案一：暂存修改
+
+如果你当前的修改还没写完，不想提交，但又想切换分支，可以使用 `git stash`。它会把你的修改存到一个临时栈里。
+
+```bash
+保存当前修改：
+git stash
+
+切换分支：
+git checkout dev-obj-contact
+
+**（可选）在目标分支恢复修改：** 如果你希望把刚才的修改带到 `dev-obj-contact` 分支上，执行：
+git stash pop
+```
+
+------
+
+方案二：提交修改
+
+如果你当前的修改已经完成了，直接把它们提交到当前分支。
+
+1. 添加并提交：
+
+   ```bash
+   git add .
+   git commit -m "保存当前的临时修改"
+   ```
+
+2. 切换分支：
+
+   ```bash
+   git checkout dev-obj-contact
+   ```
+
+------
+
+方案三：放弃本地修改（慎用）
+
+如果你觉得本地的这些修改不重要，可以直接扔掉，强制回到当前分支的干净状态。 **注意：此操作不可逆，你的未提交代码会永久丢失。**
+
+1. 强制覆盖本地修改：
+
+   ```bash
+   git checkout -f dev-obj-contact
+   ```
+
+   
 
 ## 7、删除指令
 
 ```shell
 # 以下实例从暂存区和工作区中删除 runoob.txt 文件：
-$ git rm -f runoob.txt 
+git rm -f runoob.txt 
 ```
 
 ### **删除远程文件（保留本地文件）**
 
-#### **步骤 1：从 Git 仓库中移除文件**
+**步骤 1：从 Git 仓库中移除文件**
 
 ```bash
 # 移除文件（保留本地文件）
@@ -104,27 +198,29 @@ git rm --cached config/settings.ini
 git rm -r --cached logs/
 ```
 
-#### **步骤 2：提交更改**
+**步骤 2：提交更改**
 
 ```bash
 git commit -m "删除远程的<文件或文件夹>（保留本地）"
 ```
 
-#### **步骤 3：推送到远程仓库**
+**步骤 3：推送到远程仓库**
 
 ```bash
 git push origin <分支名>
 ```
 
+
+
 ## 8、配置
 
 ```shell
 # 显示当前的 git 配置信息：
-$ git config --list
+git config --list
 
 # 设置提交代码时的用户信息：
-$ git config --global user.name "runoob"
-$ git config --global user.email test@runoob.com
+git config --global user.name "runoob"
+git config --global user.email test@runoob.com
 ```
 
 
@@ -136,28 +232,26 @@ $ git config --global user.email test@runoob.com
 rm -rf .git
 ```
 
-
-
 ```shell
-$ mkdir blue_bridge
-$ cd blue_bridge
-$ git init 
-$ touch README.md
-$ git remote add origin https://gitee.com/lu-jianming-star/blue_bridge.git
-$ git add README.md
-$ git commit -m "first commit"
-$ git push -u origin "master"
+mkdir blue_bridge
+cd blue_bridge
+git init 
+touch README.md
+git remote add origin https://gitee.com/lu-jianming-star/blue_bridge.git
+git add README.md
+git commit -m "first commit"
+git push -u origin "master"
 ```
 
 已有仓库?
 
 ```shell
-$ cd existing_git_repo
-$ git remote show origin # 查看当前连接仓库
-$ git remote add origin https://gitee.com/lu-jianming-star/blue_bridge.git	# 连接到远程仓库
+cd existing_git_repo
+git remote show origin # 查看当前连接仓库
+git remote add origin https://gitee.com/lu-jianming-star/blue_bridge.git	# 连接到远程仓库
 # 或者修改连接到的仓库url
-$ git remote set-url origin <新的远程仓库地址>
-$ git push -u origin "master"
+git remote set-url origin <新的远程仓库地址>
+git push -u origin "master"
 ```
 
 ```sh
@@ -170,7 +264,85 @@ git config --global credential.helper reset
 
 
 
-### 终端设置代理
+## 11、撤销提交内容
+
+```bash
+# 1.取消暂存(撤销已经 add 的文件)
+git reset
+
+# 2. 撤销 commit，但保留代码
+git reset --soft HEAD~1
+# 撤销了 commit 记录，代码修改依然保留在你的电脑里，且文件处于 add 之后的暂存状态。
+
+# 3. 撤销 commit，代码回到未 add 状态
+git reset --mixed HEAD~1
+```
+
+
+
+## 12、查看文件修改情况 git diff
+
+```bash
+#1. 查看“已修改但未 add”的内容 (工作区 vs 暂存区)
+修改了代码，想在 `git add` 之前看看自己到底改了哪几行。
+git diff
+
+# 2. 查看“已 add 但未 commit”的内容 (暂存区 vs 上次提交)
+git diff --cached
+
+# 3. 查看“所有未 commit”的内容 (工作区 vs 上次提交)
+想一次性看到所有还没 commit 的改动（包括已 add 和未 add 的）：
+git diff HEAD
+
+# 4. 只查看某个特定文件
+如果你改了很多文件，只想看其中一个的差异，直接在后面加文件名：
+
+git diff <文件名>
+git diff --cached <文件名>
+```
+
+```bash
+# 5. 查看两个“版本/分支”之间的差异
+- 对比两个分支：
+  git diff branch1 branch2
+
+- 对比两次 commit 记录：
+  git diff <commit_id_1> <commit_id_2>
+  
+- 对比当前代码文件与某次commit的差异
+git diff <commit_id> -- <文件路径>
+```
+
+```bash
+# 6. 只想看改动统计（不想看具体代码）
+如果你改动了成百上千行，只想看哪个文件改了多少：
+git diff --stat
+
+- **输出示例：** `main.cpp | 15 +++++++---` (表示增加了 15 行，删除了 3 行)。
+```
+
+如何阅读 `git diff` 的输出结果？
+
+当你运行命令后，终端会显示类似下面的内容：
+
+```
+diff--- a/sbus_main.cpp    (旧文件/版本)
++++ b/sbus_main.cpp    (新文件/版本)
+@@ -100,3 +100,4 @@    (变动所在的行号范围)
+-    return 0;         (被删掉的代码，红色)
++    return 1;         (新增加的代码，绿色)
++    // 注释          (新增加的代码，绿色)
+```
+
+- **红色 (`-`)**：代表删除的内容。
+- **绿色 (`+`)**：代表新增的内容。
+- **退出阅读：** 如果内容很多进入了阅读模式，按 **`q`** 键退出。
+
+
+
+
+
+## 终端设置代理
 
 ```bash
 # 检查是否开启了代理
