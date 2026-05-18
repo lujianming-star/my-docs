@@ -232,6 +232,12 @@ ros2 pkg xml turtlesim
 
 ### 1.4 Colcon构建工具
 
+安装 colcon
+
+```
+sudo apt-get install python3-colcon-common-extensions
+```
+
 创建工作空间
 
 ```shell
@@ -516,7 +522,9 @@ ros2 run example_py node_02
 
 ### 1.7 使用面向对象方式编写节点
 
-(1) C++节点，`node_03.cpp`
+#### (1) C++节点
+
+`node_03.cpp`
 
 ```c++
 /*产生一个node_03的节点*/
@@ -565,7 +573,7 @@ install(TARGETS
 
 接着即可自行编译测试
 
-（2）python节点
+#### (2) python节点
 
 ```python
 import rclpy

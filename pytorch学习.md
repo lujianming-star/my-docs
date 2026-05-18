@@ -4862,6 +4862,104 @@ Stable Diffusion 是基于 latent 空间扩散的文本到图像模型，其核�
 
 
 
+## 十五、变分自编码器VAE
+
+### 1、自编码器与变分自编码器
+
+<img src="pytorch学习.assets/96596f12097cdee05b17f8882afe2760.png" alt="625fa51c44a542048619905da6b14d3b.png" style="zoom:67%;" />
+
+- **编码器（Encoder）：**将输入数据映射到低维潜在空间，捕捉输入数据的重要特征。
+- **解码器（Decoder）：** 将编码的潜在表示映射回原始输入空间，重构原始数据。
+
+在自编码器中，潜在表示是一个**固定值**，而 VAE 中，潜在表示则是一个**概率分布**。
+
+### 2、数学推导
+
+生成模型的根本目的，求出数据 {x1, x2, ..., xn} 的分布p(X)，基本求解方法：
+
+![image-20260518231148271](pytorch学习.assets/image-20260518231148271.png)
+
+但是 $p(x|z)$ 是没办法获得的，我们可以用已有的样本数据集 {x_1, …, x_n} 去得到基于已有样本的 z ，也即后验分布 p(z|x)，从而我们可以根据这些部分 z ，去近似求取 p(x)，或者从训练角度来说，**去最大化 p(x)**。
+
+- Encoder：根据 x 求 z， 即 $p(z|x)$
+
+- Decoder：根据 z 求 x，即 $p(x|z)$
+
+用 Encoder 神经网络可以建模出一个 $q(z|x)$ ，来近似$p(z|x)$，两个分布的差异可以用KL散度来近似，
+
+![image-20260518231629369](pytorch学习.assets/image-20260518231629369.png)
+
+经过推导可以得到，
+
+![image-20260518231651537](pytorch学习.assets/image-20260518231651537.png)
+
+右边的项称为**变分下界 ELBO**，**最大化 p(x) 的过程就转化成了最大化变分下界**。
+
+如何描述潜在空间 z ：可以用正态分布来表征。使用两个神经网络分别输出均值 $μ$ 和标准差 $σ$ .
+
+![\mu = f_1(x) \\ \log \sigma^2 = f_2(x)](pytorch学习.assets/sigma^2 %3D f_2(x).png)
+
+整个模型：
+
+- 首先，样本进入 Encoder，Encoder 学习并输出潜在空间的平均值和标准差，得到潜在空间 Z，
+
+
+- 然后再从潜在空间中采样得到 z，并进入 Decoder，Decoder 根据采样进行重构，重新生成样本。
+
+
+- 根据我们的目标函数，只需要保证重构尽可能准确 + 潜在空间接近标准正态分布即可，即 ELBO 最大化。那么我们可以直接对 ELBO 进行取反作为我们的损失函数：
+
+![eq?%5Cmathcal%7BL%7D%20%3D%20-%20%5Cmathbb%7BE%7D_%7Bz%5Csim%20q%7D%5B%5Clog%7Bp%28x%7Cz%29%7D%5D%20&plus;%20D%5Bq%28z%7Cx%29%7C%7Cp%28z%29%5D](pytorch学习.assets/log{p(xz)}] &plus; D[q(zx)p(z)].png)
+
+### 3、代码实现：
+
+```py
+class VAE(nn.Module):
+    def __init__(self, input_dim: int, latent_dim: int, hidden_dim: int = 256):
+        super().__init__()
+        self.latent_dim = latent_dim
+        
+        # 编码器
+        self.encoder = nn.Sequential(
+            nn.Linear(input_dim, hidden_dim),
+            nn.ReLU(),
+            nn.Linear(hidden_dim, hidden_dim),
+            nn.ReLU(),
+        )
+        self.fc_mean = nn.Linear(hidden_dim, latent_dim)
+        self.fc_logvar = nn.Linear(hidden_dim, latent_dim)
+        
+        # 解码器
+        self.decoder = nn.Sequential(
+            nn.Linear(latent_dim, hidden_dim),
+            nn.ReLU(),
+            nn.Linear(hidden_dim, hidden_dim),
+            nn.ReLU(),
+            nn.Linear(hidden_dim, input_dim),
+            nn.Sigmoid(),
+        )
+    
+    def reparameterize(self, mean, logvar):
+        std = torch.exp(0.5 * logvar)
+        eps = torch.randn_like(std)
+        return mean + std * eps
+    
+    def forward(self, x):
+        mean = self.fc_mean(self.encoder(x))
+        logvar = self.fc_logvar(self.encoder(x))
+        z = self.reparameterize(mean, logvar)
+        x_recon = self.decoder(z)
+        return x_recon, mean, logvar
+
+
+def loss_function(x_recon, x, mean, logvar):
+    recon = nn.functional.binary_cross_entropy(x_recon, x, reduction='sum')
+    kl = -0.5 * torch.sum(1 + logvar - mean.pow(2) - logvar.exp())
+    return recon + kl
+```
+
+
+
 
 
 ## 十五、问题处理
