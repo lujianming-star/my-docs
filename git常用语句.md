@@ -108,7 +108,8 @@ git checkout main
 # 例如创建一个名为 feature-branch 的新分支并切换到它
 git checkout -b feature-branch
 
-
+# 删除分支
+git branch -d <branch-name>
 ```
 
 合并到主分支
@@ -117,9 +118,22 @@ git checkout -b feature-branch
 # 切换到主分支
 git checkout -b main
 # 将 branch分支的内容合并到主分支
-git merge	branchname
+git merge branchname
 # 推送到远程
 git push origin main
+```
+
+处理合并时，有文件冲突
+
+```bash
+# 查看是否有未合并成功的文件
+# 若有，需要手动解决冲突
+git status
+```
+
+```bash
+# 合并当前分支的某次commit
+git checkout main && git pull origin main && git cherry-pick 41198c3
 ```
 
 
@@ -392,8 +406,8 @@ git diff main origin/main # 对比本地 main 与远程 main 的差异
 # 检查是否开启了代理
 env | grep proxy
 # HTTP/HTTPS 代理
-export http_proxy="http://127.0.0.1:7890"
-export https_proxy="http://127.0.0.1:7890"
+export http_proxy="http://127.0.0.1:7897"
+export https_proxy="http://127.0.0.1:7897"
 # 设置 Git 代理（假设端口是 7890）
 git config --global http.proxy http://127.0.0.1:7890
 git config --global https.proxy http://127.0.0.1:7890

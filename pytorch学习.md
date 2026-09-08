@@ -4755,7 +4755,12 @@ def train_time_series(model, dataloader, device, epoches=300, lr=1e-3):
 
 ![image-20260202104429073](./pytorch学习.assets/image-20260202104429073.png)
 
-其中 $ β_t$ 是预定义的噪声方差序列。
+其中 $β_t$ 是预定义的噪声方差序列。
+
+```python
+# 例如
+beta = torch.linspace(0.0001, 0.02, timesteps).to(device)
+```
 
 **关键技巧（重参数化）：** 我们不需要一步步加噪，可以直接从 $x0$ 采样得到 $xt$：
 
@@ -4777,75 +4782,93 @@ def train_time_series(model, dataloader, device, epoches=300, lr=1e-3):
 
 #### 4.Diffusion代码
 
-导入库
-
 ```python
-from diffusers import UNet2DModel, DDPMScheduler
-from diffusers import DDPMPipeline
+#1. 超参数与噪声调度
+timesteps = 200
+# 噪声方差序列
+beta = torch.linspace(0.0001, 0.02, timesteps).to(device)
+alpha = 1. - beta
+alpha_cumprod = torch.cumprod(alpha, dim=0)
 ```
 
 ```python
-# 1. 定义调度器
-scheduler = DDPMScheduler(num_train_timesteps=1000)	# 噪声施加步数
-
-# 2. 加载UNet模型
-# 用于预测输入图像中的噪声
-model = UNet2DModel(
-    sample_size=28,         # 输入图像尺寸
-    in_channels=1,          # MNIST是单通道
-    out_channels=1,         # 输出也是单通道
-    layers_per_block=2,     # ResNet层数
-    block_out_channels=(32, 64, 64),        # 每一层的通道数
-    # 下采样模块
-    down_block_types=("DownBlock2D", "AttnDownBlock2D", "DownBlock2D"),
-    # 上采样模块
-    up_block_types=("UpBlock2D", "AttnUpBlock2D", "UpBlock2D"),
-).to(device)
+def q_sample(x_0, t):
+    """前向加噪过程"""
+    noise = torch.randn_like(x_0)
+    sqrt_alpha_cumprod_t = alpha_cumprod[t].sqrt().view(-1, 1, 1, 1)
+    sqrt_one_minus_alpha_cumprod_t = (1 - alpha_cumprod[t]).sqrt().view(-1, 1, 1, 1)
+    return sqrt_alpha_cumprod_t * x_0 + sqrt_one_minus_alpha_cumprod_t * noise, noise
 ```
 
 ```python
-# 3. MINST数据集
-transform = transforms.Compose([transforms.Resize(28), transforms.ToTensor(), transforms.Normalize([0.5], [0.5])])
-dataset = datasets.MNIST('./data', train=True, download=True, transform=transform)
+# 2. 简易UNet模型(包含时间嵌入)
+class SimpleUnet(nn.Module):
+    def __init__(self, *args, **kwargs) -> None:
+        """输入图像，输出图像中加入的噪声"""
+        super().__init__(*args, **kwargs)
+        self.time_mlp = nn.Linear(1, 128)
+        self.conv1 = nn.Conv2d(1, 64, 3, padding=1)
+        self.conv2 = nn.Conv2d(64, 64, 3, padding=1)
+        self.conv3 = nn.Conv2d(64, 1, 3, padding=1)
+    
+    def forward(self, x, t):
+        # 简单的时间编码
+        t_emb = self.time_mlp(t.float().view(-1, 1)).view(-1, 128, 1, 1)
+        h = F.relu(self.conv1(x))
+        h = F.relu(self.conv2(h))
+        return self.conv3(h)    # 预测噪声
+    
+# 3.准备数据
+transforms = transforms.Compose([transforms.Resize(28), transforms.ToTensor(), transforms.Normalize([0.5], [0.5])])
+dataset = datasets.MNIST("./data", train=True, download=True, transform=transforms)
 dataloader = DataLoader(dataset, batch_size=64, shuffle=True)
-
-optimizer = torch.optim.AdamW(model.parameters(), lr=1e-4)
 ```
 
 ```python
-# 4.训练循环
-model.train()
-for epoch in range(10):
-    progress_bar = tqdm(dataloader)
-    for images, _ in progress_bar:
+# 4.训练
+model = SimpleUnet().to(device)
+optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)
+for epoch in range(50):
+    for i, (images, _) in enumerate(dataloader):
         images = images.to(device)
-        noise = torch.randn(images.shape).to(device)
-        # 随机设定施加噪声的步数
-        timesteps = torch.randint(0, scheduler.config.num_train_timesteps, (images.shape[0],)).to(device).long()
-        # 前向加噪
-        noisy_images = scheduler.add_noise(images, noise, timesteps=timesteps)
-        # 预测噪声
-        noise_pred = model(noisy_images, timesteps).sample
-        # 真实噪声与预测噪声的损失
-        loss = torch.nn.functional.mse_loss(noise_pred, noise)
-
+        # 施加噪声的程度
+        t = torch.randint(0, timesteps, (images.shape[0], )).to(device)
+        # 给图像加噪，得到t步加噪后的结果
+        x_noisy, noise = q_sample(images, t)
+        # 输入Unet, 输出预测的噪声
+        predicted_noise = model(x_noisy, t)
+        loss = F.mse_loss(noise, predicted_noise)
+        optimizer.zero_grad()
         loss.backward()
         optimizer.step()
-        optimizer.zero_grad()
-        progress_bar.set_description(f"Loss: {loss.item():.4f}")
+    print(f"Epoch {epoch} Loss: {loss.item():.3f}")
 ```
 
 ```python
-# 5.测试推理
-# 将模型和调度器包装成Pipeline
-pipeline = DDPMPipeline(unet=model, scheduler=scheduler)
-# 生成图片
-images = pipeline(batch_size=4).images
-fig, axs = plt.subplots(1, 4)
-for i, img in enumerate(images):
-    axs[i].imshow(img, cmap='gray')
-plt.show()
+@torch.no_grad()
+def sample():
+    model.eval()
+    img = torch.randn((1, 1, 28, 28)).to(device)
+    for i in reversed(range(timesteps)):
+        t = torch.tensor([i]).to(device)
+        predicted_noise = model(img, t)
+        # 反向计算
+        alpha_t = alpha[i]
+        alpha_cumprod_t = alpha_cumprod[i]
+        beta_t = beta[i]
+        mu = (1 / alpha_t.sqrt()) * (img - (beta_t / (1 - alpha_cumprod_t).sqrt()) * predicted_noise)
+        if i > 0:
+            noise = torch.randn_like(img)
+            img = mu + beta_t.sqrt() * noise
+        else:
+            img = mu
+    plt.imshow(img.cpu().squeeze(), cmap="gray")
+    plt.show()
+
+sample()
 ```
+
+
 
 生成结果
 

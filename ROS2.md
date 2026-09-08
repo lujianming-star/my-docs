@@ -2244,9 +2244,9 @@ T = tfs.affines.compose(t,R,[1,1,1])
 
 <img src="ROS2.assets/image-20260327211135855.png" alt="image-20260327211135855" style="zoom:80%;" />
 
-$ _B^AT $ ：坐标系B相对于坐标系A的变换矩阵
+$$ _B^AT $$ ：坐标系B相对于坐标系A的变换矩阵
 
-有 $  _B^AT =  _A^BT ^{-1} $ 
+有 $$  _B^AT =  _A^BT ^{-1} $$ 
 
 ### 7.3 TF2变换
 
@@ -2591,3 +2591,154 @@ ros2 launch fishbot_description display_rviz2.launch.py
 
 <img src="./ROS2.assets/image-20220113104129248.png" alt="image-20220113104129248" style="zoom:67%;" />
 
+
+
+## 九、SLAM建图
+
+### 前期准备：环境与依赖安装
+
+请打开终端，执行以下命令安装 Gazebo 仿真器、TurtleBot3 功能包、SLAM 工具箱以及 Navigation2（导航）相关的依赖：
+
+```bash
+sudo apt update
+sudo apt install ros-humble-navigation2 ros-humble-nav2-bringup \
+                 ros-humble-turtlebot3-gazebo \
+                 ros-humble-turtlebot3-teleop \
+                 ros-humble-slam-toolbox -y
+```
+
+配置环境变量
+
+TurtleBot3 有多种型号（如 `burger`, `waffle`, `waffle_pi`）。我们需要在环境变量中指定使用哪一个。我们这里选择带有激光雷达和相机的 `waffle` 型号。
+
+为了避免每次开终端都要重新配置，建议直接写入 `~/.bashrc`：
+
+```bash
+echo 'export TURTLEBOT3_MODEL=waffle' >> ~/.bashrc
+source ~/.bashrc
+```
+
+------
+
+### 1.启动 Gazebo 仿真环境
+
+首先，我们需要在 Gazebo 中加载一个包含障碍物的虚拟世界，并将机器人放入其中。
+
+打开**终端 1**，运行以下命令：
+
+```bash
+ros2 launch turtlebot3_gazebo turtlebot3_world.launch.py
+```
+
+- **效果**：Gazebo 窗口会打开，你会看到一个环形多障碍物的房间，中心停放着一台 TurtleBot3 (Waffle) 机器人。
+
+------
+
+### 2.启动 SLAM 建图节点
+
+接下来，我们需要启动建图算法。`slam_toolbox` 是目前 ROS 2 中最稳定、性能最好的 2D 激光 SLAM 算法之一。
+
+打开**终端 2**，运行以下命令：
+
+```bash
+ros2 launch slam_toolbox online_async_launch.py use_sim_time:=True
+```
+
+- **核心参数解析**：`use_sim_time:=True` 非常关键！它告诉 SLAM 节点使用仿真器（Gazebo）发布的时间戳，而不是你电脑的真实系统时间。如果不加这个参数，算法将无法同步数据，导致建图失败。
+
+------
+
+### 3.启动 RViz2 进行可视化
+
+虽然建图算法已经运行，但我们需要一个界面来直观地观察地图是如何被构建的。
+
+打开**终端 3**，运行以下命令：
+
+```
+ros2 run rviz2 rviz2
+```
+
+此时 RViz2 是一个空白界面，你需要手动添加显示项：
+
+1. **设置 Fixed Frame**：在左侧面板最上方，将 `Fixed Frame` 从 `map` 改为 `odom`（或者保持 `map`，取决于 TF 树是否建立完成）。
+2. **添加地图显示（Map）**：
+   - 点击左下角的 `Add` 按钮。
+   - 在弹出的列表中选择 `Map` 选项。
+   - 展开左侧的 `Map` 属性栏，将 `Topic` 更改为 `/map`。此时你应该能看到生成的灰色栅格地图。
+3. **添加激光雷达数据（LaserScan）**：
+   - 点击 `Add`。
+   - 选择 `LaserScan`。
+   - 将 `Topic` 设为 `/scan`。
+   - 将 `Size` 稍微调大（如 0.05），方便看清激光红点。
+4. **添加机器人模型（RobotModel）**：
+   - 点击 `Add`，选择 `RobotModel`。即可在地图中心看到机器人的三维模型。
+
+------
+
+### 4.键盘控制机器人移动建图
+
+现在一切准备就绪，我们需要控制机器人四处走动，让激光雷达扫描未知的区域以扩展地图。
+
+打开**终端 4**，运行键盘控制节点：
+
+```
+ros2 run turtlebot3_teleop teleop_keyboard
+```
+
+- **控制方式**：
+  - **w** / **x**：增加/减小线速度（前进/后退）。
+  - **a** / **d**：增加/减小角速度（左转/右转）。
+  - **s**：紧急停止。
+- **操作建议**：在仿真环境中移动机器人时**速度要慢**。转弯过快会导致激光雷达数据匹配失败（即地图“漂移”或重叠）。
+
+请看着 RViz2 界面，控制机器人缓慢在 Gazebo 的房间里走完一整圈。你会发现未探测的黑色区域逐渐变成已知无障碍的白色区域，墙壁（黑色线条）也会逐渐闭合。
+
+<img src="ROS2.assets/image-20260613164033878.png" alt="image-20260613164033878" style="zoom: 67%;" />
+
+------
+
+### 5.保存地图
+
+当你在 RViz 中看到一幅完整且闭合的地图后，需要将其保存到本地，以便后续用于自主导航（Navigation2）。
+
+打开**终端 5**（控制机器人的终端可以先用 `Ctrl + C` 退出），运行保存命令：
+
+```
+ros2 run nav2_map_server map_saver_cli -f ~/my_map
+```
+
+- **执行结果**：系统会在你的家目录（`~`）下生成两个文件：
+  1. `my_map.pgm`：栅格地图的图片文件。
+  2. `my_map.yaml`：地图的元数据配置文件（描述了地图的分辨率、原点位置等信息）。
+
+### 6.加载地图导航
+
+终端 1：启动仿真环境 (提供机器人和物理世界)
+
+```
+ros2 launch turtlebot3_gazebo turtlebot3_world.launch.py
+```
+
+- **作用**：建立物理仿真，发布 `/odom` -> `/base_link` 的坐标变换。
+
+终端 2：启动导航与定位 (加载地图 + 启动 AMCL 定位)
+
+这里我们要使用 `bringup_launch.py`，它会同时启动 `map_server`（加载地图）和 `amcl`（定位服务）。
+
+```
+ros2 launch nav2_bringup bringup_launch.py map:=/home/你的用户名/my_map.yaml use_sim_time:=True
+```
+
+终端 3：启动专为导航配置的 RViz2
+
+Nav2 官方提供了一个配置好的 RViz 界面，能自动添加地图、雷达和机器人模型。
+
+```
+ros2 launch nav2_bringup rviz_launch.py
+```
+
+1. 在 RViz2 顶部的工具栏中，找到 **"2D Pose Estimate"** 按钮（通常是一个绿色的箭头图标）。
+2. 点击该按钮，然后看准 Gazebo 中机器人的实际位置和朝向。
+3. 在 RViz2 的主视窗中，**点击并拖动**鼠标，画出一个绿色箭头，代表机器人在地图中的初始位置和朝向。
+
+![image-20260613171757767](ROS2.assets/image-20260613171757767.png)
